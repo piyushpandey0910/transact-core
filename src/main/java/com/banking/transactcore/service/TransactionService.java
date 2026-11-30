@@ -29,18 +29,24 @@ public class TransactionService {
     private final TransactionReferenceGenerator referenceGenerator;
     private final TransactionAuditService transactionAuditService;
     private final FailedTransactionService failedTransactionService;
+    private final WithdrawalExecutionService withdrawalExecutionService;
+    private final TransferExecutionService transferExecutionService;
 
     public TransactionService(
             AccountRepository accountRepository,
             TransactionRepository transactionRepository,
             TransactionReferenceGenerator referenceGenerator,
             TransactionAuditService transactionAuditService,
-            FailedTransactionService failedTransactionService) {
+            FailedTransactionService failedTransactionService,
+            WithdrawalExecutionService withdrawalExecutionService,
+            TransferExecutionService transferExecutionService) {
         this.accountRepository = accountRepository;
         this.transactionRepository = transactionRepository;
         this.referenceGenerator = referenceGenerator;
         this.transactionAuditService = transactionAuditService;
         this.failedTransactionService = failedTransactionService;
+        this.withdrawalExecutionService = withdrawalExecutionService;
+        this.transferExecutionService = transferExecutionService;
     }
 
     @Transactional
@@ -89,17 +95,19 @@ public class TransactionService {
         );
     }
 
-    @Transactional
     public TransactionResponse withdraw(WithdrawalRequest request) {
 
-        Account account = accountRepository.findByAccountNumberForUpdate(request.getAccountNumber())
-                .orElseThrow(() -> new AccountNotFoundException(
-                        "Account not found with number: " + request.getAccountNumber()));
+        try {
+            return withdrawalExecutionService.executeWithdrawal(request);
 
-        if (account.getBalance().compareTo(request.getAmount()) < 0) {
+        } catch (InsufficientBalanceException exception) {
+
+            Account account = accountRepository.findByAccountNumber(
+                            request.getAccountNumber())
+                    .orElseThrow(() -> new AccountNotFoundException(
+                            "Account not found with number: " + request.getAccountNumber()));
 
             Transaction failedTransaction = new Transaction();
-
             failedTransaction.setTransactionReference(referenceGenerator.generateReference());
             failedTransaction.setTransactionType(TransactionType.WITHDRAWAL);
             failedTransaction.setStatus(TransactionStatus.FAILED);
@@ -107,89 +115,41 @@ public class TransactionService {
             failedTransaction.setSourceAccount(account);
             failedTransaction.setDescription(request.getDescription());
 
+            String details = "Withdrawal failed. Available balance: " + account.getBalance()
+                    + ", requested amount: " + request.getAmount();
+
             failedTransactionService.recordFailure(
                     failedTransaction,
                     "INSUFFICIENT_BALANCE",
-                    "Withdrawal failed. Available balance: " + account.getBalance()
-                            + ", requested amount: " + request.getAmount()
+                    details
             );
 
             throw new InsufficientBalanceException(
                     "Insufficient balance. Available balance: " + account.getBalance());
         }
-
-        BigDecimal updatedBalance = account.getBalance().subtract(request.getAmount());
-        account.setBalance(updatedBalance);
-
-        Transaction transaction = new Transaction();
-        transaction.setTransactionReference(referenceGenerator.generateReference());
-        transaction.setTransactionType(TransactionType.WITHDRAWAL);
-        transaction.setStatus(TransactionStatus.SUCCESS);
-        transaction.setAmount(request.getAmount());
-        transaction.setSourceAccount(account);
-        transaction.setDescription(request.getDescription());
-
-        accountRepository.save(account);
-        Transaction savedTransaction = transactionRepository.save(transaction);
-
-        transactionAuditService.logEvent(
-                savedTransaction,
-                "TRANSACTION_CREATED",
-                "Withdrawal transaction created"
-        );
-
-        transactionAuditService.logEvent(
-                savedTransaction,
-                "TRANSACTION_COMPLETED",
-                "Withdrawal completed successfully"
-        );
-
-        return new TransactionResponse(
-                savedTransaction.getId(),
-                savedTransaction.getTransactionReference(),
-                savedTransaction.getTransactionType(),
-                savedTransaction.getStatus(),
-                savedTransaction.getAmount(),
-                account.getAccountNumber(),
-                account.getBalance(),
-                savedTransaction.getDescription(),
-                savedTransaction.getCreatedAt()
-        );
     }
 
-    @Transactional
     public TransactionResponse transfer(TransferRequest request) {
 
-        if (request.getSourceAccountNumber().equals(request.getDestinationAccountNumber())) {
-            throw new IllegalArgumentException("Source and destination accounts cannot be the same");
-        }
+        try {
+            return transferExecutionService.executeTransfer(request);
 
-        List<String> accountNumbers = List.of(
-                request.getSourceAccountNumber(),
-                request.getDestinationAccountNumber()
-        );
+        } catch (InsufficientBalanceException exception) {
 
-        List<Account> accounts = accountRepository.findAccountsForTransfer(accountNumbers);
+            Account sourceAccount = accountRepository.findByAccountNumber(
+                            request.getSourceAccountNumber())
+                    .orElseThrow(() -> new AccountNotFoundException(
+                            "Source account not found"));
 
-        if (accounts.size() != 2) {
-            throw new AccountNotFoundException("One or both accounts were not found");
-        }
-
-        Account sourceAccount = accounts.stream()
-                .filter(account -> account.getAccountNumber().equals(request.getSourceAccountNumber()))
-                .findFirst()
-                .orElseThrow(() -> new AccountNotFoundException("Source account not found"));
-
-        Account destinationAccount = accounts.stream()
-                .filter(account -> account.getAccountNumber().equals(request.getDestinationAccountNumber()))
-                .findFirst()
-                .orElseThrow(() -> new AccountNotFoundException("Destination account not found"));
-
-        if (sourceAccount.getBalance().compareTo(request.getAmount()) < 0) {
+            Account destinationAccount = accountRepository.findByAccountNumber(
+                            request.getDestinationAccountNumber())
+                    .orElseThrow(() -> new AccountNotFoundException(
+                            "Destination account not found"));
 
             Transaction failedTransaction = new Transaction();
 
-            failedTransaction.setTransactionReference(referenceGenerator.generateReference());
+            failedTransaction.setTransactionReference(
+                    referenceGenerator.generateReference());
             failedTransaction.setTransactionType(TransactionType.TRANSFER);
             failedTransaction.setStatus(TransactionStatus.FAILED);
             failedTransaction.setAmount(request.getAmount());
@@ -197,58 +157,20 @@ public class TransactionService {
             failedTransaction.setDestinationAccount(destinationAccount);
             failedTransaction.setDescription(request.getDescription());
 
+            String details = "Transfer failed. Available balance: "
+                    + sourceAccount.getBalance()
+                    + ", requested amount: " + request.getAmount();
+
             failedTransactionService.recordFailure(
                     failedTransaction,
                     "INSUFFICIENT_BALANCE",
-                    "Transfer failed. Available balance: " + sourceAccount.getBalance()
-                            + ", requested amount: " + request.getAmount()
+                    details
             );
 
             throw new InsufficientBalanceException(
                     "Insufficient balance in source account. Available balance: "
                             + sourceAccount.getBalance());
         }
-
-        sourceAccount.setBalance(sourceAccount.getBalance().subtract(request.getAmount()));
-        destinationAccount.setBalance(destinationAccount.getBalance().add(request.getAmount()));
-
-        Transaction transaction = new Transaction();
-        transaction.setTransactionReference(referenceGenerator.generateReference());
-        transaction.setTransactionType(TransactionType.TRANSFER);
-        transaction.setStatus(TransactionStatus.SUCCESS);
-        transaction.setAmount(request.getAmount());
-        transaction.setSourceAccount(sourceAccount);
-        transaction.setDestinationAccount(destinationAccount);
-        transaction.setDescription(request.getDescription());
-
-        accountRepository.save(sourceAccount);
-        accountRepository.save(destinationAccount);
-
-        Transaction savedTransaction = transactionRepository.save(transaction);
-
-        transactionAuditService.logEvent(
-                savedTransaction,
-                "TRANSACTION_CREATED",
-                "Transfer transaction created"
-        );
-
-        transactionAuditService.logEvent(
-                savedTransaction,
-                "TRANSACTION_COMPLETED",
-                "Transfer completed successfully"
-        );
-
-        return new TransactionResponse(
-                savedTransaction.getId(),
-                savedTransaction.getTransactionReference(),
-                savedTransaction.getTransactionType(),
-                savedTransaction.getStatus(),
-                savedTransaction.getAmount(),
-                sourceAccount.getAccountNumber(),
-                sourceAccount.getBalance(),
-                savedTransaction.getDescription(),
-                savedTransaction.getCreatedAt()
-        );
     }
 
     @Transactional(readOnly = true)
