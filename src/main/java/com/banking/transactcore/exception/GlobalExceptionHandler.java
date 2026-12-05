@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import com.banking.transactcore.exception.AccountNotFoundException;
 import com.banking.transactcore.exception.InsufficientBalanceException;
 import com.banking.transactcore.exception.TransactionNotFoundException;
+import com.banking.transactcore.exception.IdempotencyConflictException;
 
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -109,6 +110,16 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(TransactionNotFoundException.class)
     public ResponseEntity<String> handleTransactionNotFound(TransactionNotFoundException ex) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(ex.getMessage());
+    }
+
+    @ExceptionHandler(IdempotencyConflictException.class)
+    public ResponseEntity<Map<String, String>> handleIdempotencyConflict(
+            IdempotencyConflictException exception) {
+
+        Map<String, String> response = new HashMap<>();
+        response.put("message", exception.getMessage());
+
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(response);
     }
 
 }
