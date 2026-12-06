@@ -19,9 +19,9 @@ public class TransactionSimulator {
         AtomicInteger failureCount = new AtomicInteger(0);
         AtomicInteger completedCount = new AtomicInteger(0);
 
-        long startTime = System.currentTimeMillis();
+        long startTime = System.nanoTime();
 
-        int totalTransactions = 100;
+        int totalTransactions = 50001;
         int numberOfThreads = 10;
 
         String accountNumber = "237846495568";
@@ -65,7 +65,7 @@ public class TransactionSimulator {
                             HttpResponse.BodyHandlers.ofString()
                     );
 
-                    if (response.statusCode() == 201) {
+                    if (response.statusCode() >= 200 && response.statusCode() < 300) {
                         successCount.incrementAndGet();
                     } else {
                         failureCount.incrementAndGet();
@@ -98,19 +98,29 @@ public class TransactionSimulator {
                 1, TimeUnit.HOURS
         );
 
-        long endTime = System.currentTimeMillis();
-        long totalTime = endTime - startTime;
+        if (!completed) {
+            executorService.shutdownNow();
+            System.out.println("Simulation timed out. Some requests may not have completed.");
+            return;
+        }
+
+        long endTime = System.nanoTime();
+        long totalTime = (endTime - startTime) / 1_000_000;
 
         System.out.println("\n========== SIMULATION RESULTS ==========");
         System.out.println("Total Transactions: " + totalTransactions);
         System.out.println("Successful Transactions: " + successCount.get());
         System.out.println("Failed Transactions: " + failureCount.get());
+        double successRate =
+                (successCount.get() * 100.0) / completedCount.get();
+
+        System.out.println("Success Rate: " + successRate + "%");
         System.out.println("Completed Requests: " + completedCount.get());
         System.out.println("Execution Time: " + totalTime + " ms");
 
         if (completed) {
-            double tps = totalTransactions / (totalTime / 1000.0);
-            System.out.println("Transactions Per Second: " + tps);
+            double tps = successCount.get() / (totalTime / 1000.0);
+            System.out.println("Successful Transactions Per Second: " + tps);
         } else {
             System.out.println("Simulation timed out.");
         }

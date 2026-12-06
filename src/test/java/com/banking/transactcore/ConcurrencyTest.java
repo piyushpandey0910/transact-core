@@ -1,6 +1,10 @@
+
 package com.banking.transactcore;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -11,12 +15,13 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class ConcurrencyTest {
 
     private static final String ACCOUNT_NUMBER = "237846495568";
 
-    private static final String URL =
-            "http://localhost:8080/api/transactions/withdraw";
+    @LocalServerPort
+    private int port;
 
     @Test
     void testConcurrentWithdrawals() throws Exception {
@@ -67,7 +72,9 @@ class ConcurrencyTest {
                 """.formatted(ACCOUNT_NUMBER, description);
 
         HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create(URL))
+                .uri(URI.create(
+                        "http://localhost:" + port
+                                + "/api/transactions/withdraw"))
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(json))
                 .build();
