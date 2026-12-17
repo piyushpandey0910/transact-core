@@ -65,21 +65,47 @@ public class TransactionController {
                     "Request is already being processed");
         }
 
+        IdempotencyRecord reservedRecord;
+
         try {
-            idempotencyService.reserveKey(idempotencyKey, requestHash);
+            reservedRecord = idempotencyService.reserveKey(
+                    idempotencyKey,
+                    requestHash
+            );
         } catch (Exception exception) {
 
             if (idempotencyService.isDuplicateKey(exception)) {
-                throw new IdempotencyConflictException(
-                        "Request is already being processed");
-            }
 
+                IdempotencyRecord duplicate =
+                        idempotencyService.getExistingRecord(idempotencyKey);
+
+                if (duplicate != null) {
+
+                    if (!duplicate.getRequestHash().equals(requestHash)) {
+                        throw new IdempotencyConflictException(
+                                "Idempotency key already used with different request data");
+                    }
+
+                    if ("COMPLETED".equals(duplicate.getStatus())) {
+                        TransactionResponse storedResponse =
+                                idempotencyService.getStoredResponse(
+                                        duplicate,
+                                        TransactionResponse.class
+                                );
+
+                        return ResponseEntity.ok(storedResponse);
+                    }
+
+                    throw new IdempotencyConflictException(
+                            "Request is already being processed");
+                }
+            }
             throw exception;
         }
 
         TransactionResponse response = transactionService.deposit(request);
 
-        idempotencyService.completeRequest(idempotencyKey, response);
+        idempotencyService.completeRequest(reservedRecord.getId(), response);
 
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
@@ -121,13 +147,42 @@ public class TransactionController {
                     "Request is already being processed");
         }
 
+        IdempotencyRecord reservedRecord;
+
         try {
-            idempotencyService.reserveKey(idempotencyKey, requestHash);
+            reservedRecord = idempotencyService.reserveKey(
+                    idempotencyKey,
+                    requestHash
+            );
+
         } catch (Exception exception) {
 
             if (idempotencyService.isDuplicateKey(exception)) {
-                throw new IdempotencyConflictException(
-                        "Request is already being processed");
+
+                IdempotencyRecord duplicate =
+                        idempotencyService.getExistingRecord(idempotencyKey);
+
+                if (duplicate != null) {
+
+                    if (!duplicate.getRequestHash().equals(requestHash)) {
+                        throw new IdempotencyConflictException(
+                                "Idempotency key already used with different request data");
+                    }
+
+                    if ("COMPLETED".equals(duplicate.getStatus())) {
+
+                        TransactionResponse storedResponse =
+                                idempotencyService.getStoredResponse(
+                                        duplicate,
+                                        TransactionResponse.class
+                                );
+
+                        return ResponseEntity.ok(storedResponse);
+                    }
+
+                    throw new IdempotencyConflictException(
+                            "Request is already being processed");
+                }
             }
 
             throw exception;
@@ -135,7 +190,7 @@ public class TransactionController {
 
         TransactionResponse response = transactionService.withdraw(request);
 
-        idempotencyService.completeRequest(idempotencyKey, response);
+        idempotencyService.completeRequest(reservedRecord.getId(), response);
 
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
@@ -179,13 +234,42 @@ public class TransactionController {
                     "Request is already being processed");
         }
 
+        IdempotencyRecord reservedRecord;
+
         try {
-            idempotencyService.reserveKey(idempotencyKey, requestHash);
+            reservedRecord = idempotencyService.reserveKey(
+                    idempotencyKey,
+                    requestHash
+            );
+
         } catch (Exception exception) {
 
             if (idempotencyService.isDuplicateKey(exception)) {
-                throw new IdempotencyConflictException(
-                        "Request is already being processed");
+
+                IdempotencyRecord duplicate =
+                        idempotencyService.getExistingRecord(idempotencyKey);
+
+                if (duplicate != null) {
+
+                    if (!duplicate.getRequestHash().equals(requestHash)) {
+                        throw new IdempotencyConflictException(
+                                "Idempotency key already used with different request data");
+                    }
+
+                    if ("COMPLETED".equals(duplicate.getStatus())) {
+
+                        TransactionResponse storedResponse =
+                                idempotencyService.getStoredResponse(
+                                        duplicate,
+                                        TransactionResponse.class
+                                );
+
+                        return ResponseEntity.ok(storedResponse);
+                    }
+
+                    throw new IdempotencyConflictException(
+                            "Request is already being processed");
+                }
             }
 
             throw exception;
@@ -193,7 +277,7 @@ public class TransactionController {
 
         TransactionResponse response = transactionService.transfer(request);
 
-        idempotencyService.completeRequest(idempotencyKey, response);
+        idempotencyService.completeRequest(reservedRecord.getId(), response);
 
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }

@@ -134,20 +134,21 @@ public class IdempotencyService {
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void completeRequest(
-            String idempotencyKey,
-            Object response) {
-
-        IdempotencyRecord record = idempotencyRecordRepository
-                .findByIdempotencyKey(idempotencyKey)
-                .orElseThrow(() -> new IllegalStateException(
-                        "Idempotency record not found"));
+    public void completeRequest(Long recordId, Object response) {
 
         try {
-            record.setResponseBody(objectMapper.writeValueAsString(response));
-            record.setStatus("COMPLETED");
+            String responseBody = objectMapper.writeValueAsString(response);
 
-            idempotencyRecordRepository.save(record);
+            int updatedRows = idempotencyRecordRepository.updateCompletedRecord(
+                    recordId,
+                    responseBody,
+                    "COMPLETED"
+            );
+
+            if (updatedRows != 1) {
+                throw new IllegalStateException(
+                        "Failed to complete idempotency record");
+            }
 
         } catch (JacksonException exception) {
             throw new IllegalStateException(
