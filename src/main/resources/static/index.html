@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TransactCore | Banking Dashboard</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+
+<div class="app-container">
+
+    <!-- Sidebar -->
+    <aside class="sidebar">
+        <div class="brand">
+            <h2>Transact<span>Core</span></h2>
+            <p>Banking Management</p>
+        </div>
+
+        <nav>
+            <a href="#dashboard" class="nav-link active">Dashboard</a>
+            <a href="#customers" class="nav-link">Customers</a>
+            <a href="#accounts" class="nav-link">Accounts</a>
+            <a href="#transactions" class="nav-link">Transactions</a>
+            <a href="#history" class="nav-link">Transaction History</a>
+        </nav>
+
+        <div class="sidebar-footer">
+            <p>TransactCore</p>
+            <small>Banking Transaction Engine</small>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+
+        <header class="topbar">
+            <div>
+                <h1>Banking Dashboard</h1>
+                <p>Manage your banking operations</p>
+            </div>
+            <div class="system-status">
+                <span class="status-dot"></span>
+                Backend Application
+            </div>
+        </header>
+
+        <!-- Dashboard -->
+        <section id="dashboard" class="page-section">
+            <h2>Overview</h2>
+
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <p>Total Customers</p>
+                    <h2 id="totalCustomers">0</h2>
+                </div>
+
+                <div class="stat-card">
+                    <p>Total Accounts</p>
+                    <h2 id="totalAccounts">0</h2>
+                </div>
+
+                <div class="stat-card">
+                    <p>Total Balance</p>
+                    <h2 id="totalBalance">₹0.00</h2>
+                </div>
+            </div>
+
+            <div class="panel">
+                <h3>Welcome to TransactCore</h3>
+                <p>
+                    Manage customers, bank accounts and transactions
+                    from one place.
+                </p>
+            </div>
+        </section>
+
+        <!-- Customers -->
+        <section id="customers" class="page-section">
+            <h2>Customer Management</h2>
+
+            <div class="panel">
+                <h3>Create Customer</h3>
+
+                <form id="customerForm">
+                    <input type="text" id="fullName"
+                           placeholder="Full Name" required>
+
+                    <input type="email" id="email"
+                           placeholder="Email Address" required>
+
+                    <input type="text" id="phoneNumber"
+                           placeholder="Phone Number">
+
+                    <button type="submit">Create Customer</button>
+                </form>
+            </div>
+
+            <div class="panel">
+                <h3>Customer List</h3>
+                <div class="table-container">
+                    <table>
+                        <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Name</th>
+                            <th>Email</th>
+                            <th>Phone</th>
+                        </tr>
+                        </thead>
+                        <tbody id="customerTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- Accounts -->
+        <section id="accounts" class="page-section">
+            <h2>Account Management</h2>
+
+            <div class="panel">
+                <h3>Create Bank Account</h3>
+
+                <form id="accountForm">
+                    <input type="number" id="customerId"
+                           placeholder="Customer ID" required min="1">
+
+                    <select id="accountType" required>
+                        <option value="">Select Account Type</option>
+                        <option value="SAVINGS">Savings</option>
+                        <option value="CURRENT">Current</option>
+                    </select>
+
+                    <button type="submit">Create Account</button>
+                </form>
+            </div>
+
+            <div class="panel">
+                <h3>Account List</h3>
+                <div class="table-container">
+                    <table>
+                        <thead>
+                        <tr>
+                            <th>Account Number</th>
+                            <th>Customer</th>
+                            <th>Type</th>
+                            <th>Balance</th>
+                        </tr>
+                        </thead>
+                        <tbody id="accountTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- Transactions -->
+        <section id="transactions" class="page-section">
+            <h2>Banking Transactions</h2>
+
+            <div class="transaction-grid">
+
+                <div class="panel">
+                    <h3>Deposit Money</h3>
+
+                    <form id="depositForm">
+                        <input type="text" id="depositAccount"
+                               placeholder="Account Number" required>
+
+                        <input type="number" id="depositAmount"
+                               placeholder="Amount" min="0.01"
+                               step="0.01" required>
+
+                        <input type="text" id="depositDescription"
+                               placeholder="Description">
+
+                        <button type="submit">Deposit</button>
+                    </form>
+                </div>
+
+                <div class="panel">
+                    <h3>Withdraw Money</h3>
+
+                    <form id="withdrawForm">
+                        <input type="text" id="withdrawAccount"
+                               placeholder="Account Number" required>
+
+                        <input type="number" id="withdrawAmount"
+                               placeholder="Amount" min="0.01"
+                               step="0.01" required>
+
+                        <input type="text" id="withdrawDescription"
+                               placeholder="Description">
+
+                        <button type="submit">Withdraw</button>
+                    </form>
+                </div>
+
+                <div class="panel">
+                    <h3>Transfer Money</h3>
+
+                    <form id="transferForm">
+                        <input type="text" id="sourceAccount"
+                               placeholder="Source Account Number" required>
+
+                        <input type="text" id="destinationAccount"
+                               placeholder="Destination Account Number" required>
+
+                        <input type="number" id="transferAmount"
+                               placeholder="Amount" min="0.01"
+                               step="0.01" required>
+
+                        <input type="text" id="transferDescription"
+                               placeholder="Description">
+
+                        <button type="submit">Transfer</button>
+                    </form>
+                </div>
+
+            </div>
+
+            <div id="transactionMessage" class="message"></div>
+        </section>
+
+        <!-- Transaction History -->
+        <section id="history" class="page-section">
+            <h2>Transaction History</h2>
+
+            <div class="panel">
+                <form id="historyForm">
+                    <input type="text" id="historyAccount"
+                           placeholder="Enter Account Number" required>
+
+                    <button type="submit">View History</button>
+                </form>
+
+                <div class="table-container">
+                    <table>
+                        <thead>
+                        <tr>
+                            <th>Reference</th>
+                            <th>Type</th>
+                            <th>Amount</th>
+                            <th>Status</th>
+                            <th>Source Account</th>
+                            <th>Destination Account</th>
+                            <th>Date</th>
+                        </tr>
+                        </thead>
+                        <tbody id="historyTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+    </main>
+</div>
+
+<script src="/js/app.js"></script>
+</body>
+</html>

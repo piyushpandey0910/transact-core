@@ -13,12 +13,16 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
 
     Optional<Transaction> findByTransactionReference(String transactionReference);
 
+
     @Query("""
-        SELECT t FROM Transaction t
-        WHERE t.sourceAccount.accountNumber = :accountNumber
-           OR t.destinationAccount.accountNumber = :accountNumber
-        ORDER BY t.createdAt DESC
-        """)
+    SELECT t FROM Transaction t
+    LEFT JOIN t.sourceAccount sa
+    LEFT JOIN t.destinationAccount da
+    WHERE sa.accountNumber = :accountNumber
+       OR da.accountNumber = :accountNumber
+    ORDER BY t.createdAt DESC
+    """)
     List<Transaction> findAccountTransactions(
             @Param("accountNumber") String accountNumber);
+
 }
