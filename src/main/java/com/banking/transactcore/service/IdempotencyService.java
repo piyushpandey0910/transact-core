@@ -5,6 +5,7 @@ import org.springframework.stereotype.Service;
 import com.banking.transactcore.entity.IdempotencyRecord;
 import com.banking.transactcore.exception.IdempotencyConflictException;
 import java.util.Optional;
+import java.util.Map;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -133,7 +134,7 @@ public class IdempotencyService {
         return false;
     }
 
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Transactional
     public void completeRequest(Long recordId, Object response) {
 
         try {
@@ -153,6 +154,33 @@ public class IdempotencyService {
         } catch (JacksonException exception) {
             throw new IllegalStateException(
                     "Failed to serialize transaction response", exception);
+        }
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void failRequest(Long recordId, String errorMessage) {
+
+        try {
+            String responseBody = objectMapper.writeValueAsString(
+                    Map.of(
+                            "status", "FAILED",
+                            "message", errorMessage
+                    )
+            );
+
+            int updatedRows = idempotencyRecordRepository.updateFailedRecord(
+                    recordId,
+                    responseBody
+            );
+
+            if (updatedRows != 1) {
+                throw new IllegalStateException(
+                        "Failed to update idempotency record");
+            }
+
+        } catch (JacksonException exception) {
+            throw new IllegalStateException(
+                    "Failed to serialize failure response", exception);
         }
     }
 

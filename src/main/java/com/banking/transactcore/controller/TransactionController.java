@@ -15,6 +15,8 @@ import com.banking.transactcore.entity.IdempotencyRecord;
 import com.banking.transactcore.exception.IdempotencyConflictException;
 import com.banking.transactcore.service.IdempotencyService;
 import org.springframework.web.bind.annotation.RequestHeader;
+import com.banking.transactcore.dto.IdempotentTransactionResult;
+import com.banking.transactcore.service.IdempotentTransactionService;
 
 @RestController
 @RequestMapping("/api/transactions")
@@ -22,10 +24,12 @@ public class TransactionController {
 
     private final TransactionService transactionService;
     private final IdempotencyService idempotencyService;
+    private final IdempotentTransactionService idempotentTransactionService;
 
-    public TransactionController(TransactionService transactionService, IdempotencyService idempotencyService) {
+    public TransactionController(TransactionService transactionService, IdempotencyService idempotencyService, IdempotentTransactionService idempotentTransactionService) {
         this.transactionService = transactionService;
         this.idempotencyService = idempotencyService;
+        this.idempotentTransactionService = idempotentTransactionService;
     }
 
     @PostMapping("/deposit")
@@ -41,73 +45,23 @@ public class TransactionController {
 
         String requestData = "DEPOSIT|" + request.getAccountNumber()
                 + "|" + request.getAmount();
-        String requestHash = idempotencyService.generateRequestHash(requestData);
 
-        IdempotencyRecord existing =
-                idempotencyService.getExistingRecord(idempotencyKey);
+        String requestHash =
+                idempotencyService.generateRequestHash(requestData);
 
-        if (existing != null) {
+        IdempotentTransactionResult result =
+                idempotentTransactionService.deposit(
+                        idempotencyKey,
+                        requestHash,
+                        request
+                );
 
-            if (!existing.getRequestHash().equals(requestHash)) {
-                throw new IdempotencyConflictException(
-                        "Idempotency key already used with different request data");
-            }
-
-            if ("COMPLETED".equals(existing.getStatus())) {
-                TransactionResponse storedResponse =
-                        idempotencyService.getStoredResponse(
-                                existing, TransactionResponse.class);
-
-                return ResponseEntity.ok(storedResponse);
-            }
-
-            throw new IdempotencyConflictException(
-                    "Request is already being processed");
+        if (result.replayed()) {
+            return ResponseEntity.ok(result.response());
         }
 
-        IdempotencyRecord reservedRecord;
-
-        try {
-            reservedRecord = idempotencyService.reserveKey(
-                    idempotencyKey,
-                    requestHash
-            );
-        } catch (Exception exception) {
-
-            if (idempotencyService.isDuplicateKey(exception)) {
-
-                IdempotencyRecord duplicate =
-                        idempotencyService.getExistingRecord(idempotencyKey);
-
-                if (duplicate != null) {
-
-                    if (!duplicate.getRequestHash().equals(requestHash)) {
-                        throw new IdempotencyConflictException(
-                                "Idempotency key already used with different request data");
-                    }
-
-                    if ("COMPLETED".equals(duplicate.getStatus())) {
-                        TransactionResponse storedResponse =
-                                idempotencyService.getStoredResponse(
-                                        duplicate,
-                                        TransactionResponse.class
-                                );
-
-                        return ResponseEntity.ok(storedResponse);
-                    }
-
-                    throw new IdempotencyConflictException(
-                            "Request is already being processed");
-                }
-            }
-            throw exception;
-        }
-
-        TransactionResponse response = transactionService.deposit(request);
-
-        idempotencyService.completeRequest(reservedRecord.getId(), response);
-
-        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(result.response());
     }
 
     @PostMapping("/withdraw")
@@ -123,76 +77,23 @@ public class TransactionController {
 
         String requestData = "WITHDRAW|" + request.getAccountNumber()
                 + "|" + request.getAmount();
-        String requestHash = idempotencyService.generateRequestHash(requestData);
 
-        IdempotencyRecord existing =
-                idempotencyService.getExistingRecord(idempotencyKey);
+        String requestHash =
+                idempotencyService.generateRequestHash(requestData);
 
-        if (existing != null) {
+        IdempotentTransactionResult result =
+                idempotentTransactionService.withdraw(
+                        idempotencyKey,
+                        requestHash,
+                        request
+                );
 
-            if (!existing.getRequestHash().equals(requestHash)) {
-                throw new IdempotencyConflictException(
-                        "Idempotency key already used with different request data");
-            }
-
-            if ("COMPLETED".equals(existing.getStatus())) {
-                TransactionResponse storedResponse =
-                        idempotencyService.getStoredResponse(
-                                existing, TransactionResponse.class);
-
-                return ResponseEntity.ok(storedResponse);
-            }
-
-            throw new IdempotencyConflictException(
-                    "Request is already being processed");
+        if (result.replayed()) {
+            return ResponseEntity.ok(result.response());
         }
 
-        IdempotencyRecord reservedRecord;
-
-        try {
-            reservedRecord = idempotencyService.reserveKey(
-                    idempotencyKey,
-                    requestHash
-            );
-
-        } catch (Exception exception) {
-
-            if (idempotencyService.isDuplicateKey(exception)) {
-
-                IdempotencyRecord duplicate =
-                        idempotencyService.getExistingRecord(idempotencyKey);
-
-                if (duplicate != null) {
-
-                    if (!duplicate.getRequestHash().equals(requestHash)) {
-                        throw new IdempotencyConflictException(
-                                "Idempotency key already used with different request data");
-                    }
-
-                    if ("COMPLETED".equals(duplicate.getStatus())) {
-
-                        TransactionResponse storedResponse =
-                                idempotencyService.getStoredResponse(
-                                        duplicate,
-                                        TransactionResponse.class
-                                );
-
-                        return ResponseEntity.ok(storedResponse);
-                    }
-
-                    throw new IdempotencyConflictException(
-                            "Request is already being processed");
-                }
-            }
-
-            throw exception;
-        }
-
-        TransactionResponse response = transactionService.withdraw(request);
-
-        idempotencyService.completeRequest(reservedRecord.getId(), response);
-
-        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(result.response());
     }
 
     @PostMapping("/transfer")
@@ -210,76 +111,22 @@ public class TransactionController {
                 + "|" + request.getDestinationAccountNumber()
                 + "|" + request.getAmount();
 
-        String requestHash = idempotencyService.generateRequestHash(requestData);
+        String requestHash =
+                idempotencyService.generateRequestHash(requestData);
 
-        IdempotencyRecord existing =
-                idempotencyService.getExistingRecord(idempotencyKey);
+        IdempotentTransactionResult result =
+                idempotentTransactionService.transfer(
+                        idempotencyKey,
+                        requestHash,
+                        request
+                );
 
-        if (existing != null) {
-
-            if (!existing.getRequestHash().equals(requestHash)) {
-                throw new IdempotencyConflictException(
-                        "Idempotency key already used with different request data");
-            }
-
-            if ("COMPLETED".equals(existing.getStatus())) {
-                TransactionResponse storedResponse =
-                        idempotencyService.getStoredResponse(
-                                existing, TransactionResponse.class);
-
-                return ResponseEntity.ok(storedResponse);
-            }
-
-            throw new IdempotencyConflictException(
-                    "Request is already being processed");
+        if (result.replayed()) {
+            return ResponseEntity.ok(result.response());
         }
 
-        IdempotencyRecord reservedRecord;
-
-        try {
-            reservedRecord = idempotencyService.reserveKey(
-                    idempotencyKey,
-                    requestHash
-            );
-
-        } catch (Exception exception) {
-
-            if (idempotencyService.isDuplicateKey(exception)) {
-
-                IdempotencyRecord duplicate =
-                        idempotencyService.getExistingRecord(idempotencyKey);
-
-                if (duplicate != null) {
-
-                    if (!duplicate.getRequestHash().equals(requestHash)) {
-                        throw new IdempotencyConflictException(
-                                "Idempotency key already used with different request data");
-                    }
-
-                    if ("COMPLETED".equals(duplicate.getStatus())) {
-
-                        TransactionResponse storedResponse =
-                                idempotencyService.getStoredResponse(
-                                        duplicate,
-                                        TransactionResponse.class
-                                );
-
-                        return ResponseEntity.ok(storedResponse);
-                    }
-
-                    throw new IdempotencyConflictException(
-                            "Request is already being processed");
-                }
-            }
-
-            throw exception;
-        }
-
-        TransactionResponse response = transactionService.transfer(request);
-
-        idempotencyService.completeRequest(reservedRecord.getId(), response);
-
-        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(result.response());
     }
 
     @GetMapping("/account/{accountNumber}/history")

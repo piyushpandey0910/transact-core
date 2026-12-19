@@ -25,4 +25,17 @@ public interface IdempotencyRecordRepository
             @Param("responseBody") String responseBody,
             @Param("status") String status
     );
+
+    @Modifying
+    @Query("""
+    UPDATE IdempotencyRecord i
+    SET i.responseBody = :responseBody,
+        i.status = 'FAILED'
+    WHERE i.id = :id
+      AND i.status = 'PROCESSING'
+""")
+    int updateFailedRecord(
+            @Param("id") Long id,
+            @Param("responseBody") String responseBody
+    );
 }
