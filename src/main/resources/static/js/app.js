@@ -3,13 +3,21 @@ const API_BASE = "/api";
 
 // Common API request handler
 async function apiRequest(url, options = {}) {
-    const response = await fetch(API_BASE + url, {
-        ...options,
-        headers: {
-            "Content-Type": "application/json",
-            ...(options.headers || {})
-        }
-    });
+    let response;
+
+    try {
+        response = await fetch(API_BASE + url, {
+            ...options,
+            headers: {
+                "Content-Type": "application/json",
+                ...(options.headers || {})
+            }
+        });
+    } catch {
+        throw new Error(
+            "Unable to connect to the server. Please check whether the backend is running."
+        );
+    }
 
     const text = await response.text();
 
@@ -55,12 +63,83 @@ function formatCurrency(amount) {
     }).format(Number(amount || 0));
 }
 
-// Show transaction messages
+// Display transaction messages
 function showMessage(message, type = "success") {
     const element = document.getElementById("transactionMessage");
 
+    if (!element) {
+        console.error(message);
+        return;
+    }
+
     element.textContent = message;
     element.className = `message ${type}`;
+}
+
+// Validate transaction amount
+function validateAmount(amount) {
+    if (!Number.isFinite(amount) || amount <= 0) {
+        throw new Error("Amount must be greater than zero.");
+    }
+
+    const difference = Math.abs(
+        amount * 100 - Math.round(amount * 100)
+    );
+
+    if (difference > 0.0000001) {
+        throw new Error(
+            "Amount cannot have more than 2 decimal places."
+        );
+    }
+}
+
+// Prevent duplicate form submissions
+function startFormSubmission(form) {
+    if (form.dataset.submitting === "true") {
+        return false;
+    }
+
+    form.dataset.submitting = "true";
+
+    const button = form.querySelector('button[type="submit"]');
+
+    if (button) {
+        button.dataset.originalText = button.textContent;
+        button.disabled = true;
+        button.textContent = "Processing...";
+    }
+
+    return true;
+}
+
+// Restore form button after submission
+function finishFormSubmission(form) {
+    const button = form.querySelector('button[type="submit"]');
+
+    if (button) {
+        button.disabled = false;
+
+        if (button.dataset.originalText) {
+            button.textContent = button.dataset.originalText;
+            delete button.dataset.originalText;
+        }
+    }
+
+    delete form.dataset.submitting;
+}
+
+// Refresh dashboard without misreporting a successful transaction
+async function refreshAfterOperation(operationName) {
+    try {
+        await refreshData();
+    } catch (error) {
+        console.error("Dashboard refresh failed:", error);
+
+        showMessage(
+            `${operationName} completed, but dashboard refresh failed. Please reload the page.`,
+            "error"
+        );
+    }
 }
 
 // Load customers
@@ -123,8 +202,11 @@ document.getElementById("customerForm").addEventListener(
     async event => {
         event.preventDefault();
 
-        const button = event.submitter;
-        button.disabled = true;
+        const form = event.currentTarget;
+
+        if (!startFormSubmission(form)) {
+            return;
+        }
 
         try {
             const customer = {
@@ -134,12 +216,16 @@ document.getElementById("customerForm").addEventListener(
                     document.getElementById("phoneNumber").value.trim()
             };
 
+            if (!customer.fullName || !customer.email) {
+                throw new Error("Name and email are required.");
+            }
+
             await apiRequest("/customers", {
                 method: "POST",
                 body: JSON.stringify(customer)
             });
 
-            event.target.reset();
+            form.reset();
 
             alert("Customer created successfully!");
 
@@ -148,7 +234,7 @@ document.getElementById("customerForm").addEventListener(
         } catch (error) {
             alert(error.message);
         } finally {
-            button.disabled = false;
+            finishFormSubmission(form);
         }
     }
 );
@@ -159,24 +245,37 @@ document.getElementById("accountForm").addEventListener(
     async event => {
         event.preventDefault();
 
-        const button = event.submitter;
-        button.disabled = true;
+        const form = event.currentTarget;
+
+        if (!startFormSubmission(form)) {
+            return;
+        }
 
         try {
+            const customerId = Number(
+                document.getElementById("customerId").value
+            );
+
             const account = {
-                customerId: Number(
-                    document.getElementById("customerId").value
-                ),
+                customerId,
                 accountType:
                     document.getElementById("accountType").value
             };
+
+            if (!Number.isSafeInteger(customerId) || customerId <= 0) {
+                throw new Error("Please enter a valid customer ID.");
+            }
+
+            if (!account.accountType) {
+                throw new Error("Please select an account type.");
+            }
 
             const result = await apiRequest("/accounts", {
                 method: "POST",
                 body: JSON.stringify(account)
             });
 
-            event.target.reset();
+            form.reset();
 
             alert(
                 `Account created successfully!\nAccount Number: ${result.accountNumber}`
@@ -187,7 +286,7 @@ document.getElementById("accountForm").addEventListener(
         } catch (error) {
             alert(error.message);
         } finally {
-            button.disabled = false;
+            finishFormSubmission(form);
         }
     }
 );
@@ -216,8 +315,11 @@ document.getElementById("depositForm").addEventListener(
     async event => {
         event.preventDefault();
 
-        const button = event.submitter;
-        button.disabled = true;
+        const form = event.currentTarget;
+
+        if (!startFormSubmission(form)) {
+            return;
+        }
 
         try {
             const request = {
@@ -230,20 +332,26 @@ document.getElementById("depositForm").addEventListener(
                     document.getElementById("depositDescription").value.trim()
             };
 
+            validateAmount(request.amount);
+
+            if (!request.accountNumber) {
+                throw new Error("Please enter an account number.");
+            }
+
             const result = await submitTransaction("deposit", request);
 
-            event.target.reset();
+            form.reset();
 
             showMessage(
                 `Deposit successful! Reference: ${result.transactionReference}`
             );
 
-            await refreshData();
+            await refreshAfterOperation("Deposit");
 
         } catch (error) {
             showMessage(error.message, "error");
         } finally {
-            button.disabled = false;
+            finishFormSubmission(form);
         }
     }
 );
@@ -254,8 +362,11 @@ document.getElementById("withdrawForm").addEventListener(
     async event => {
         event.preventDefault();
 
-        const button = event.submitter;
-        button.disabled = true;
+        const form = event.currentTarget;
+
+        if (!startFormSubmission(form)) {
+            return;
+        }
 
         try {
             const request = {
@@ -268,20 +379,26 @@ document.getElementById("withdrawForm").addEventListener(
                     document.getElementById("withdrawDescription").value.trim()
             };
 
+            validateAmount(request.amount);
+
+            if (!request.accountNumber) {
+                throw new Error("Please enter an account number.");
+            }
+
             const result = await submitTransaction("withdraw", request);
 
-            event.target.reset();
+            form.reset();
 
             showMessage(
                 `Withdrawal successful! Reference: ${result.transactionReference}`
             );
 
-            await refreshData();
+            await refreshAfterOperation("Withdrawal");
 
         } catch (error) {
             showMessage(error.message, "error");
         } finally {
-            button.disabled = false;
+            finishFormSubmission(form);
         }
     }
 );
@@ -292,36 +409,60 @@ document.getElementById("transferForm").addEventListener(
     async event => {
         event.preventDefault();
 
-        const button = event.submitter;
-        button.disabled = true;
+        const form = event.currentTarget;
+
+        if (!startFormSubmission(form)) {
+            return;
+        }
 
         try {
             const request = {
                 sourceAccountNumber:
                     document.getElementById("sourceAccount").value.trim(),
+
                 destinationAccountNumber:
                     document.getElementById("destinationAccount").value.trim(),
+
                 amount: Number(
                     document.getElementById("transferAmount").value
                 ),
+
                 description:
                     document.getElementById("transferDescription").value.trim()
             };
 
+            validateAmount(request.amount);
+
+            if (
+                !request.sourceAccountNumber ||
+                !request.destinationAccountNumber
+            ) {
+                throw new Error("Please enter both account numbers.");
+            }
+
+            if (
+                request.sourceAccountNumber ===
+                request.destinationAccountNumber
+            ) {
+                throw new Error(
+                    "Source and destination accounts must be different."
+                );
+            }
+
             const result = await submitTransaction("transfer", request);
 
-            event.target.reset();
+            form.reset();
 
             showMessage(
                 `Transfer successful! Reference: ${result.transactionReference}`
             );
 
-            await refreshData();
+            await refreshAfterOperation("Transfer");
 
         } catch (error) {
             showMessage(error.message, "error");
         } finally {
-            button.disabled = false;
+            finishFormSubmission(form);
         }
     }
 );
@@ -332,12 +473,19 @@ document.getElementById("historyForm").addEventListener(
     async event => {
         event.preventDefault();
 
-        const button = event.submitter;
-        button.disabled = true;
+        const form = event.currentTarget;
+
+        if (!startFormSubmission(form)) {
+            return;
+        }
 
         try {
             const accountNumber =
                 document.getElementById("historyAccount").value.trim();
+
+            if (!accountNumber) {
+                throw new Error("Please enter an account number.");
+            }
 
             const history = await apiRequest(
                 `/transactions/account/${encodeURIComponent(accountNumber)}/history`
@@ -373,7 +521,7 @@ document.getElementById("historyForm").addEventListener(
         } catch (error) {
             showMessage(error.message, "error");
         } finally {
-            button.disabled = false;
+            finishFormSubmission(form);
         }
     }
 );
@@ -390,8 +538,12 @@ async function initializeDashboard() {
         await refreshData();
     } catch (error) {
         console.error("Dashboard loading failed:", error);
-        alert("Unable to load dashboard data. Check whether the backend is running.");
+
+        alert(
+            "Unable to load dashboard data. Check whether the backend is running."
+        );
     }
 }
 
+// Start application
 initializeDashboard();
