@@ -2,38 +2,58 @@
 
 ## About the Project
 
-TransactCore is a banking transaction management project that I developed using Java, Spring Boot and MySQL.
+TransactCore is a banking transaction processing application developed using Java, Spring Boot and MySQL.
 
-The main purpose of this project is to handle banking operations such as deposits, withdrawals and money transfers while keeping account balances and transaction records correct.
+The project handles essential banking operations such as deposits, withdrawals and fund transfers while maintaining accurate account balances and transaction records.
 
-While developing this project, I focused on handling multiple transactions at the same time, preventing duplicate requests and maintaining proper records of both successful and failed transactions.
+The main focus of this project is transaction integrity, concurrent request handling, duplicate request prevention and reliable recording of successful and failed transactions.
 
-## What This Project Can Do
+It also includes a web-based dashboard for interacting with the banking APIs.
 
-- Create and manage customers and bank accounts.
-- Deposit money into an account.
-- Withdraw money from an account.
-- Transfer money between two accounts.
-- Check account balance and transaction history.
-- Prevent duplicate transactions using idempotency keys.
-- Handle invalid accounts and insufficient balance.
-- Maintain records of failed transactions.
-- Process multiple transaction requests concurrently.
-- Maintain transaction consistency using database locking.
+## Key Features
 
-## Technologies I Used
+- Customer registration and bank account creation.
+- Deposit and withdrawal operations.
+- Transfers between bank accounts.
+- Account balance and transaction history.
+- Idempotency-based duplicate request prevention.
+- Validation for invalid accounts and insufficient balances.
+- Persistent recording of failed transactions.
+- Concurrent transaction processing.
+- Database locking to maintain transaction consistency.
+- Application-level transaction logging.
+- SQL reporting and performance analysis.
+- Web-based banking dashboard.
 
-- **Java** – Main programming language.
-- **Spring Boot** – Used to develop the backend application and REST APIs.
-- **Spring Data JPA and Hibernate** – Used for database operations.
-- **MySQL** – Used to store customer, account and transaction details.
-- **Maven** – Used for dependency management and building the project.
-- **JUnit** – Used for testing.
-- **Git and GitHub** – Used for version control.
+## Technologies Used
+
+| Technology | Purpose |
+|---|---|
+| Java | Backend programming language |
+| Spring Boot | REST API development |
+| Spring Data JPA | Database access |
+| Hibernate | ORM and persistence |
+| MySQL | Relational database |
+| Maven | Build and dependency management |
+| JUnit | Automated testing |
+| HTML, CSS, JavaScript | Frontend dashboard |
+| Git and GitHub | Version control |
+
+## Project Architecture
+
+The application follows a layered architecture:
+
+- **Controller:** Handles incoming REST API requests.
+- **Service:** Contains business logic and transaction processing.
+- **Repository:** Handles database operations.
+- **Entity:** Represents database tables.
+- **DTO:** Manages API request and response data.
+- **Exception:** Handles application errors.
+- **Simulator:** Supports transaction performance testing.
+
+The frontend dashboard is served directly by Spring Boot from the static resources directory.
 
 ## API Endpoints
-
-The backend provides REST APIs for managing customers, accounts and banking transactions.
 
 ### Customer APIs
 
@@ -47,9 +67,9 @@ The backend provides REST APIs for managing customers, accounts and banking tran
 
 | Method | Endpoint | Purpose |
 |---|---|---|
-| POST | `/api/accounts` | Create an account |
+| POST | `/api/accounts` | Create a bank account |
 | GET | `/api/accounts/{id}` | Get account by ID |
-| GET | `/api/accounts/number/{accountNumber}` | Find account by account number |
+| GET | `/api/accounts/number/{accountNumber}` | Get account by account number |
 | GET | `/api/accounts/customer/{customerId}` | Get accounts of a customer |
 
 ### Transaction APIs
@@ -58,16 +78,14 @@ The backend provides REST APIs for managing customers, accounts and banking tran
 |---|---|---|
 | POST | `/api/transactions/deposit` | Deposit money |
 | POST | `/api/transactions/withdraw` | Withdraw money |
-| POST | `/api/transactions/transfer` | Transfer money between accounts |
+| POST | `/api/transactions/transfer` | Transfer money |
 | GET | `/api/transactions/account/{accountNumber}/history` | Get account transaction history |
 | GET | `/api/transactions/reference/{transactionReference}` | Get transaction details |
 | GET | `/api/transactions/reference/{transactionReference}/status` | Check transaction status |
 
-**Note:** Deposit, withdrawal and transfer requests require an `Idempotency-Key` header to prevent duplicate processing of the same request.
+**Idempotency:** Deposit, withdrawal and transfer requests require an `Idempotency-Key` header. Reusing the same key with the same request prevents duplicate processing. Reusing it with a different payload results in a conflict.
 
-## Example Transaction Requests
-
-The following examples show the JSON data used when calling the transaction APIs.
+## Example API Requests
 
 ### 1. Deposit
 
@@ -77,7 +95,7 @@ Header:
 
 `Idempotency-Key: deposit-unique-001`
 
-Request body:
+Request:
 
 ```json
 {
@@ -95,7 +113,7 @@ Header:
 
 `Idempotency-Key: withdrawal-unique-001`
 
-Request body:
+Request:
 
 ```json
 {
@@ -113,7 +131,7 @@ Header:
 
 `Idempotency-Key: transfer-unique-001`
 
-Request body:
+Request:
 
 ```json
 {
@@ -124,19 +142,15 @@ Request body:
 }
 ```
 
-**Important:**
-- The account numbers and idempotency keys above are examples.
-- Use valid accounts from your database.
-- Generate a new idempotency key for every new transaction.
-- Reuse the same key when retrying the same request.
+The account numbers and idempotency keys are illustrative examples. Use valid accounts from your database and generate unique keys for new transactions.
 
-## Customer and Account Requests
+Reuse the same key only when retrying the same request.
 
-### 1. Create a Customer
+## Customer and Account Creation
+
+### Create a Customer
 
 **POST** `/api/customers`
-
-Request body:
 
 ```json
 {
@@ -146,13 +160,9 @@ Request body:
 }
 ```
 
-The customer name and email are required. The phone number is optional.
-
-### 2. Create a Bank Account
+### Create a Bank Account
 
 **POST** `/api/accounts`
-
-Request body:
 
 ```json
 {
@@ -161,123 +171,208 @@ Request body:
 }
 ```
 
-The account is created for an existing customer.
-
 Supported account types:
 
 - `SAVINGS`
 - `CURRENT`
 
-Both the customer ID and account type are required. The customer ID must belong to an existing customer.
+An account must belong to an existing customer.
 
 ## Project Structure
 
-The project follows a layered structure to keep different responsibilities separate.
-
 ```text
-src/main/java/com/banking/transactcore/
-├── controller/    # Handles API requests
-├── dto/           # Request and response objects
-├── entity/        # Database entities
-├── enums/         # Transaction and account types
-├── exception/     # Exception handling
-├── repository/    # Database operations
-├── service/       # Business logic
-└── simulator/     # Transaction performance testing
-
-src/main/resources/
-└── application.properties
-
-src/test/java/
-└── com/banking/transactcore/
-
-docs/
-├── performance-test-results.md
-└── sql-performance-analysis.md
+transact-core/
+├── docs/
+│   ├── architecture.md
+│   ├── design-note.md
+│   ├── er-diagram.md
+│   ├── performance-test-results.md
+│   ├── reporting-queries.sql
+│   ├── sample-logs.md
+│   └── sql-performance-analysis.md
+│
+├── src/
+│   ├── main/
+│   │   ├── java/com/banking/transactcore/
+│   │   │   ├── controller/
+│   │   │   ├── dto/
+│   │   │   ├── entity/
+│   │   │   ├── enums/
+│   │   │   ├── exception/
+│   │   │   ├── repository/
+│   │   │   ├── service/
+│   │   │   └── simulator/
+│   │   │
+│   │   └── resources/
+│   │       ├── static/
+│   │       │   ├── css/
+│   │       │   ├── js/
+│   │       │   └── index.html
+│   │       └── application.properties
+│   │
+│   └── test/
+│       └── java/com/banking/transactcore/
+│
+├── .mvn/
+├── mvnw
+├── mvnw.cmd
+├── pom.xml
+└── README.md
 ```
 
 ## Database Setup
 
-I used MySQL as the database for this project.
+MySQL is used to store customer, account and transaction information.
 
-First, create the database:
+Create the database:
 
 ```sql
 CREATE DATABASE banking_engine;
 ```
 
-The application reads database configuration from environment variables:
+Configure the following environment variables before starting the application:
 
 - `DB_URL`
 - `DB_USERNAME`
 - `DB_PASSWORD`
 
-Set these variables in your local environment before starting the application.
+Example URL:
 
-**Note:** Database credentials should not be uploaded to GitHub.
+```text
+jdbc:mysql://localhost:3306/banking_engine
+```
 
-## How to Run the Project
+Use your own local MySQL credentials. Never commit database passwords or sensitive configuration to GitHub.
 
-Make sure Java, Maven and MySQL are installed and configured.
+The application uses an existing MySQL schema. Ensure the required tables, indexes and constraints are created before starting the application. Hibernate schema generation is disabled.
 
-Open the project folder in the terminal and run:
+## How to Run the Application
+
+### Prerequisites
+
+- Java 25
+- Maven 3.9+
+- MySQL 8.0+
+
+### Step 1: Clone the repository
+
+```bash
+git clone https://github.com/piyushpandey0910/transact-core.git
+cd transact-core
+```
+
+### Step 2: Configure MySQL
+
+Create the `banking_engine` database and configure the required environment variables.
+
+### Step 3: Start the application
+
+Using Maven:
 
 ```bash
 mvn spring-boot:run
 ```
 
-The backend application runs at:
+Alternatively, on Windows, if the Maven wrapper is present:
+
+```powershell
+.\mvnw.cmd spring-boot:run
+```
+
+### Step 4: Open the dashboard
+
+Visit:
 
 `http://localhost:8080`
 
+The frontend is included in the Spring Boot static resources, so no separate frontend server is needed.
+
 ## Running Tests
 
-To run all available tests:
+Run the complete test suite:
 
 ```bash
 mvn clean test
 ```
 
-To run the concurrency test separately:
+Run individual integration tests:
 
 ```bash
-mvn clean test -Dtest=ConcurrencyTest
+mvn test -Dtest=ConcurrencyTest
+mvn test -Dtest=IdempotencyTest
+mvn test -Dtest=TransferTest
+mvn test -Dtest=FailedTransferTest
+mvn test -Dtest=FailedTransactionRecordingTest
+mvn test -Dtest=InsufficientBalanceTest
 ```
+
+The tests cover transaction processing, concurrent operations, idempotency, insufficient balance handling and failed transaction recording.
 
 ## Performance Testing
 
-I also tested how the application handles multiple transaction requests.
+The application was benchmarked using 50,001 simulated transactions with different worker thread configurations:
 
-The application was tested with 1, 5, 10 and 20 worker threads. Each official benchmark run processed 50,001 transactions.
+- 1 thread
+- 5 threads
+- 10 threads
+- 20 threads
 
-The execution times, results and observations are documented here:
+Execution time, successful and failed transactions, throughput and observations are documented in:
 
 `docs/performance-test-results.md`
 
-## SQL Performance Analysis
+## SQL Reporting and Performance Analysis
 
-I used MySQL's `EXPLAIN` command to understand how important database queries were executed.
+The project includes five SQL reporting queries covering:
 
-Based on the results, I added indexes for transaction history and failed transaction queries. I also checked a daily transaction report and observed that MySQL still preferred a full table scan.
+- Top accounts by transaction volume.
+- Failed transactions grouped by failure reason.
+- Daily transaction summaries.
+- Accounts with more than a specified number of transactions.
+- Complete transaction history for a customer.
 
-More details are available here:
+The queries are available in:
+
+`docs/reporting-queries.sql`
+
+Database query execution plans were studied using MySQL `EXPLAIN`. Indexes were evaluated for transaction history, failed transaction queries and daily transaction reports.
+
+Detailed findings are available in:
 
 `docs/sql-performance-analysis.md`
 
+## Additional Documentation
+
+| Document | Description |
+|---|---|
+| [Architecture](docs/architecture.md) | Application architecture and components |
+| [ER Diagram](docs/er-diagram.md) | Database entities and relationships |
+| [Design Note](docs/design-note.md) | Important technical design decisions |
+| [Performance Results](docs/performance-test-results.md) | Transaction benchmark results |
+| [SQL Reporting Queries](docs/reporting-queries.sql) | Five reporting queries |
+| [Sample Logs](docs/sample-logs.md) | Examples of application transaction logs |
+| [SQL Performance Analysis](docs/sql-performance-analysis.md) | EXPLAIN analysis and indexing observations |
+
 ## What I Learned
 
-While building this project, I gained practical experience with Spring Boot, REST APIs, database transactions and SQL indexing.
+Building TransactCore helped me gain practical experience in:
 
-One of the most important parts was understanding how concurrent withdrawals can affect an account balance and how database locking helps prevent incorrect results.
-
-I also learned how idempotency helps prevent the same transaction request from being processed more than once.
+- Developing REST APIs using Spring Boot.
+- Managing database transactions using Spring Data JPA.
+- Handling concurrent banking operations.
+- Using pessimistic locking to protect account balances.
+- Implementing idempotency to prevent duplicate requests.
+- Designing database indexes and analyzing SQL execution plans.
+- Writing integration tests for transaction integrity.
+- Measuring application throughput under concurrent workloads.
 
 ## Future Improvements
 
-- Build a simple frontend to interact with the banking APIs.
-- Improve reporting queries as the database grows.
-- Add more automated tests.
-- Improve application monitoring and performance tracking.
+- Add authentication and role-based authorization.
+- Improve reporting query performance for larger datasets.
+- Add more automated edge-case and failure-recovery tests.
+- Introduce application monitoring and health metrics.
+- Further improve scalability and performance.
 
 ---
 
