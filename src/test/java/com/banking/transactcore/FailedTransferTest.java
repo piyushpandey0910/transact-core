@@ -1,4 +1,3 @@
-
 package com.banking.transactcore;
 
 import com.banking.transactcore.entity.FailedTransaction;
@@ -85,10 +84,10 @@ class FailedTransferTest {
         );
 
         assertEquals(201, sourceResponse.statusCode(),
-                "Source account creation failed.");
+                "Source account creation failed: " + sourceResponse.body());
 
         assertEquals(201, destinationResponse.statusCode(),
-                "Destination account creation failed.");
+                "Destination account creation failed: " + destinationResponse.body());
 
         String sourceNumber = objectMapper
                 .readTree(sourceResponse.body())
@@ -137,7 +136,8 @@ class FailedTransferTest {
         );
 
         assertEquals(400, transferResponse.statusCode(),
-                "Insufficient-balance transfer should return HTTP 400.");
+                "Insufficient-balance transfer should return HTTP 400: "
+                        + transferResponse.body());
 
         // Step 6: Verify neither account balance changed
         BigDecimal sourceAfter = getBalance(baseUrl, sourceNumber);
@@ -155,7 +155,7 @@ class FailedTransferTest {
                 "Destination balance must remain unchanged."
         );
 
-        // Step 7: Verify failed transfer was persisted
+        // Step 7: Verify exactly one failed transaction was persisted
         assertEquals(
                 failedCountBefore + 1,
                 failedTransactionRepository.count(),
@@ -164,17 +164,20 @@ class FailedTransferTest {
 
         boolean failedTransferExists =
                 failedTransactionRepository
-                        .findWithTransactionByFailureReason("INSUFFICIENT_BALANCE")
+                        .findWithTransactionByFailureReason(
+                                "INSUFFICIENT_BALANCE")
                         .stream()
                         .anyMatch(failed -> isExpectedFailedTransfer(
-                                failed, sourceNumber, destinationNumber));
+                                failed,
+                                sourceNumber,
+                                destinationNumber
+                        ));
 
         assertTrue(
                 failedTransferExists,
-                "A failed TRANSFER record with INSUFFICIENT_BALANCE should exist."
+                "A failed TRANSFER record with INSUFFICIENT_BALANCE "
+                        + "should exist."
         );
-
-        System.out.println("Failed transfer recording test passed.");
     }
 
     private boolean isExpectedFailedTransfer(
@@ -217,7 +220,8 @@ class FailedTransferTest {
                 HttpResponse.BodyHandlers.ofString()
         );
 
-        assertEquals(200, response.statusCode());
+        assertEquals(200, response.statusCode(),
+                "Account balance request failed: " + response.body());
 
         return objectMapper.readTree(response.body())
                 .get("balance").decimalValue();
